@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse · Fraud Streams</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e18;color:#f0f5ff;font:15px/1.5 system-ui,sans-serif;--line:#253348;--mint:#66e8cf;--sub:#9eb0ca;--amber:#ffaf72}main{max-width:1380px;margin:auto;padding:0 4vw 28px}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{height:74px;border-bottom:1px solid var(--line)}strong{font-size:22px;letter-spacing:-.7px}b,#mode{color:var(--mint)}small,#mode,.label{font:12px/1.55 ui-monospace,monospace;letter-spacing:.3px;color:var(--sub)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-1.6px;margin:26px 0 6px}p{color:var(--sub);margin:0 0 22px}button,select{cursor:pointer;background:#182539;color:inherit;border:1px solid #354760;border-radius:9px;padding:9px 14px;font:inherit}button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);color:#082925;font-weight:650;min-width:100px}
+.metrics,.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.grid{grid-template-columns:minmax(0,1.7fr) minmax(305px,1fr)}article,section{border:1px solid var(--line);border-radius:16px;background:#101927;padding:18px;min-width:0}article output{font-size:clamp(23px,3vw,34px);display:block;letter-spacing:-1px;font-weight:650}article:nth-child(2) output{color:var(--amber)}
+h2{font-size:17px;margin:0}svg{display:block;width:100%}#map{margin:16px auto}#map text{font:14px system-ui;fill:#e2ecfe;paint-order:stroke;stroke:#142537;stroke-width:4px}g.pin{cursor:pointer}g.pin:hover text,g.pin:focus text{fill:var(--mint)}#list{height:350px;overflow:auto;margin-top:12px}#list button{width:100%;display:flex;justify-content:space-between;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px}#list button:hover,#list button.active{background:#1b2c43}#list span:last-child{text-align:right;color:var(--amber)}#list small{display:block}#detail{color:#d2def2;margin-top:10px;font-size:14px}#chart{height:115px;margin:14px 0}#cursor{width:100%;accent-color:var(--mint)}footer{margin-top:15px;color:var(--sub);font-size:13px}.tools{justify-content:flex-start}.tools select{max-width:100%}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}#list{height:240px}}@media(max-width:550px){main{padding:0 12px 20px}section,article{padding:12px}.metrics{gap:8px}#mode{max-width:60%;text-align:right}#map text{font-size:18px}button,select{padding:7px 10px}}
+</style>
+<main><header><strong><b>∿</b> Pulse</strong><small id="mode">Kafka Streams</small></header>
+<div class="row"><div><h1>Transfer activity</h1><p>Synthetic network · 9 cities · 3 partitions</p></div><div class="tools"><button id="reset">Clear filters</button><button id="play">Pause</button></div></div>
+<div class="metrics"><article><small>Transfers in view</small><output></output></article><article><small>Flagged in view</small><output></output></article><article><small>Batch · events/s</small><output></output></article><article><small>Batch · p95 latency</small><output></output></article></div>
+<div class="grid"><section><div class="row"><h2>Activity map</h2><select id="city" aria-label="City"><option value="-1">All cities</option></select></div>
+<svg id="map" viewBox="0 0 700 390" aria-label="Schematic map of the contiguous United States">
+<defs><pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#33465d"/></pattern></defs>
+<rect width="700" height="390" fill="url(#dots)"/>
+<path fill="#192d43" stroke="#435d76" stroke-width="2" d="M66 27L94 39 100 19 182 45 300 56 368 54 386 69 424 64 405 85 439 76 471 95 450 130 466 149 479 128 473 101 498 112 507 145 542 116 564 114 581 87 609 86 623 44 637 42 657 74 623 95 627 119 594 128 565 149 568 169 593 201 571 226 542 247 512 284 546 346 539 368 516 354 488 305 456 292 399 312 378 304 330 337 319 366 293 353 266 307 242 301 227 316 200 277 152 269 113 247 71 234 43 199 27 144 32 111 53 73Z"/>
+<g id="pins"></g></svg><small>Marker size shows matching alerts. Select a city to inspect its queue.</small></section>
+<section><div class="row"><h2>Review queue</h2><select id="rule" aria-label="Detection rule"><option value="">All signals</option><option>velocity</option><option>location</option><option>device</option></select></div><div id="list"></div><div id="detail"></div></section></div>
+<section><div class="row"><h2>Pipeline performance</h2><div class="tools"><small id="frame"></small><select id="metric" aria-label="Metric"><option value="rate">Events / second</option><option value="p95">p95 · ms</option><option value="pending">Pending after first poll</option></select></div></div>
+<svg id="chart" viewBox="0 0 1000 110" preserveAspectRatio="none"></svg><input id="cursor" type="range" min="0" value="0" aria-label="Select batch">
+<small id="scale"></small></section><footer>Illustrative flags for human review. Amounts in demo units. Pipeline metrics cover the entire batch. Playback speed is independent of measured latency.</footer></main>
+<script>
+const $=id=>document.getElementById(id),cities=['Seattle','San Francisco','Los Angeles','Denver','Dallas','Chicago','Atlanta','Miami','New York']
+const xy=[[89,55],[53,158],[92,223],[214,164],[321,280],[425,132],[498,248],[527,338],[588,123]]
+const reasons={velocity:'Four or more transfers in 60 seconds.',device:'At least 5,000 units on an unfamiliar device.',location:'Different cities on one account within 60 seconds.'}
+cities.forEach((name,i)=>$('city').add(new Option(name,i)))
+let frames=[],pos=0,playing=true,selected=null,live=location.hostname==='127.0.0.1'&&location.port==='8078'
+function draw(){
+ if(!frames.length)return
+ const f=frames[pos],city=+$('city').value,rule=$('rule').value
+ const all=frames.slice(0,pos+1).flatMap(f=>f.points)
+ const hits=all.filter(x=>x.reason!=='clear'&&x.reason.includes(rule))
+ const scoped=x=>city<0||x.city===city
+ const queue=hits.filter(scoped).sort((a,b)=>b.id-a.id)
+ const values=[all.filter(scoped).length,queue.length,f.rate,f.p95+' ms']
+ document.querySelectorAll('output').forEach((el,i)=>el.textContent=values[i].toLocaleString('en-US'))
+ $('pins').innerHTML=xy.map(([x,y],i)=>{
+ const n=hits.filter(p=>p.city===i).length,c=city===i?'#66e8cf':n?'#ffab69':'#8396b1'
+ return '<g class="pin" tabindex="0" role="button" aria-label="'+cities[i]+' '+n+' alerts" transform="translate('+x+' '+y+')"><circle r="'+(10+Math.sqrt(n)*1.8)+'" fill="'+c+'" fill-opacity=".17" stroke="'+c+'"/><circle r="5" fill="'+c+'"/><text y="-15" text-anchor="'+(x<80?'start':x>570?'end':'middle')+'">'+cities[i]+' · '+n+'</text></g>'
+ }).join('')
+ document.querySelectorAll('.pin').forEach((g,i)=>{g.onclick=()=>{$('city').value=i;draw()};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')g.onclick()}})
+ $('list').replaceChildren()
+ const current=queue.find(x=>x.id===selected)||queue[0]
+ if(!current)$('list').textContent='No matching alerts in this window.'
+ for(const x of queue.slice(0,60)){
+  const b=document.createElement('button')
+  b.innerHTML='<span>'+cities[x.city]+'<small>TX-'+x.id+' · '+x.latency+' ms</small></span><span>'+x.amount.toLocaleString('en-US')+'<small>'+x.reason.split('+').join(' · ')+'</small></span>'
+  if(x===current)b.className='active'
+  b.onclick=()=>{selected=x.id;if(!live)playing=false;draw()};$('list').append(b)
+ }
+ $('detail').textContent=current?'TX-'+current.id+' · '+current.reason.split('+').map(k=>reasons[k]).join(' '):''
+ $('frame').textContent='Batch '+(pos+1)+' / '+frames.length
+ $('cursor').max=frames.length-1;$('cursor').value=pos
+ $('play').textContent=playing?'Pause':pos===frames.length-1?'Replay':'Play'
+ const key=$('metric').value,peak=Math.max(...frames.map(x=>x[key])),w=1000/frames.length
+ $('chart').innerHTML=frames.map((x,i)=>{const h=2+105*x[key]/(peak||1);return '<rect x="'+(i*w)+'" width="'+(w*.82)+'" height="'+h+'" y="'+(110-h)+'" rx="3" fill="'+(i===pos?'#ffaf72':i<pos?'#66e8cf':'#30405c')+'"><title>'+x[key]+'</title></rect>'}).join('')
+ $('scale').textContent='Selected '+f[key]+' · Peak '+peak+' · Queue shows up to 60 latest matches'
+}
+for(const id of ['city','rule','metric'])$(id).onchange=draw
+$('reset').onclick=()=>{$('city').value=-1;$('rule').value='';selected=null;draw()}
+$('cursor').oninput=()=>{playing=false;pos=+$('cursor').value;draw()}
+$('play').onclick=()=>{if(!playing&&pos===frames.length-1)pos=0;playing=!playing;draw()}
+if(live){
+ $('play').hidden=true;$('cursor').hidden=true
+ async function poll(){
+  try{const response=await fetch('/frames');frames=await response.json();pos=frames.length-1;$('mode').textContent=frames.length?'Live · last 60 batches':'Warming up…';draw()}
+  catch{$('mode').textContent='Disconnected · stale data'}
+  setTimeout(poll,1000)
+ }
+ poll()
+}else{
+ const script=document.createElement('script');script.src='replay.js'
+ script.onload=()=>{frames=recorded;pos=5;$('mode').textContent='Recorded run · Kafka Streams';draw()
+ setInterval(()=>{if(playing){if(pos<frames.length-1)pos++;if(pos===frames.length-1)playing=false;draw()}},1100)}
+ script.onerror=()=>{$('mode').textContent='Recording unavailable'}
+ document.body.append(script)
+}
+</script></html>
