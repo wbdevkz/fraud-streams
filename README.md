@@ -17,7 +17,7 @@ flowchart LR
    C --> R[Static replay]
 ```
 
-Java 17, Kafka Streams 3.9.2, one embedded KRaft broker. Accounts are Kafka keys. Each task owns its partition's history. Values are synthetic CSV tuples of event ID, event time in ms, city index, amount in demo units and unfamiliar-device flag. Event time advances by 300 ms per generated transfer independently of wall time.
+Java 17–21, Kafka Streams 3.9.2, one embedded KRaft broker. Accounts are Kafka keys. Each task owns its partition's history. Values are synthetic CSV tuples of event ID, event time in ms, city index, amount in demo units and unfamiliar-device flag. Event time advances by 300 ms per generated transfer independently of wall time.
 
 | Signal | Inclusive condition |
 |---|---|
@@ -29,7 +29,7 @@ The processor preserves simultaneous reasons. A repeated ID with different data 
 
 ## Run locally
 
-Use Maven 3.9 and JDK 17. The integration harness starts and closes an isolated broker, producer, topology, monitoring consumer and optional loopback server in one process.
+Use Maven 3.9 and JDK 17 or 21. The integration harness starts and closes an isolated broker, producer, topology, monitoring consumer and optional loopback server in one process.
 
 ```sh
 mvn test
